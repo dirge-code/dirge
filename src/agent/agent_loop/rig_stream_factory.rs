@@ -373,6 +373,7 @@ where
                     chunk_timeout,
                     Some(opts.signal.clone()),
                     reasoning_budget,
+                    provider_requires_openai_call_ids(provider_name.as_deref()),
                 );
                 use futures::stream::StreamExt;
                 while let Some(evt) = wrapped.next().await {
@@ -1225,6 +1226,9 @@ pub fn loop_tool_to_rig_definition(tool: &dyn LoopTool) -> ToolDefinition {
 ///   - "requesty": same top-level shape and clamping as cerebras. Requesty
 ///     ignores the nested `reasoning` object.
 ///   - "opper": same top-level shape and clamping as cerebras.
+///   - "cheaperinference": same top-level shape and clamping as cerebras.
+///   - "uberllm": same top-level shape and clamping as cerebras.
+///   - "standardcompute": same top-level shape and clamping as cerebras.
 ///   - "openai" / "custom" (openai-shaped): `{ "reasoning":
 ///     { "effort": "low" | "medium" | "high" | "xhigh" | "max" } }`
 ///     per OpenAI Responses spec — Xhigh and Max pass through
@@ -3077,6 +3081,78 @@ mod tests {
         let opts = opts_with_reasoning(ThinkingLevel::Off);
         assert_eq!(
             build_provider_additional_params(Some("opper"), None, &opts),
+            None,
+        );
+    }
+
+    #[test]
+    fn cheaper_inference_reasoning_maps_to_top_level_effort() {
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Medium, "medium"),
+            (ThinkingLevel::Max, "high"),
+        ] {
+            let opts = opts_with_reasoning(level);
+            let params = build_provider_additional_params(Some("cheaperinference"), None, &opts)
+                .expect("Cheaper Inference reasoning should produce request params");
+
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected Cheaper Inference request params for {level:?}",
+            );
+        }
+        let opts = opts_with_reasoning(ThinkingLevel::Off);
+        assert_eq!(
+            build_provider_additional_params(Some("cheaperinference"), None, &opts),
+            None,
+        );
+    }
+
+    #[test]
+    fn uberllm_reasoning_maps_to_top_level_effort() {
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Medium, "medium"),
+            (ThinkingLevel::Max, "high"),
+        ] {
+            let opts = opts_with_reasoning(level);
+            let params = build_provider_additional_params(Some("uberllm"), None, &opts)
+                .expect("UberLLM reasoning should produce request params");
+
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected UberLLM request params for {level:?}",
+            );
+        }
+        let opts = opts_with_reasoning(ThinkingLevel::Off);
+        assert_eq!(
+            build_provider_additional_params(Some("uberllm"), None, &opts),
+            None,
+        );
+    }
+
+    #[test]
+    fn standard_compute_reasoning_maps_to_top_level_effort() {
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Medium, "medium"),
+            (ThinkingLevel::Max, "high"),
+        ] {
+            let opts = opts_with_reasoning(level);
+            let params = build_provider_additional_params(Some("standardcompute"), None, &opts)
+                .expect("Standard Compute reasoning should produce request params");
+
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected Standard Compute request params for {level:?}",
+            );
+        }
+        let opts = opts_with_reasoning(ThinkingLevel::Off);
+        assert_eq!(
+            build_provider_additional_params(Some("standardcompute"), None, &opts),
             None,
         );
     }

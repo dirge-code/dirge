@@ -73,7 +73,7 @@ Accepted top-level keys:
 
 | Key                       | Type    | Description                                                                                                                                                                 |
 | ------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `provider`                | string  | Active provider alias. Built-ins are `openrouter`, `openai`, `anthropic`, `gemini`/`google`, `deepseek`, `glm`/`zhipu`, `cerebras`, `opencode`, `kimi`/`kimi-code`/`moonshot`, `requesty`, `opper`, and `ollama`; any alias declared in `providers` is also accepted. Default: `openrouter`. See [Providers and roles](#providers-and-roles). |
+| `provider`                | string  | Active provider alias. Built-ins are `openrouter`, `openai`, `anthropic`, `gemini`/`google`, `deepseek`, `glm`/`zhipu`, `cerebras`, `opencode`, `kimi`/`kimi-code`/`moonshot`, `requesty`, `opper`, `cheaperinference`, `uberllm`, `standardcompute`, and `ollama`; any alias declared in `providers` is also accepted. Default: `openrouter`. See [Providers and roles](#providers-and-roles). |
 | `auth`                    | string  | Default authentication source for providers that don't set their own `providers.<name>.auth`: `api-key` (the implicit default), `chatgpt` (Codex/OpenAI login tokens), `anthropic` / `claude-code` (Anthropic Claude Code OAuth), or `kimi` (Kimi Code device OAuth). See [Providers and roles](#providers-and-roles). |
 | `providers`               | object  | Map of provider alias → entry. The active model lives in `providers.<active-provider>.model`. Each role key below points at one of these aliases. See [Providers and roles](#providers-and-roles). |
 | `review_provider`         | string  | Provider alias for the background session-review pass. Falls back to `provider`. |
@@ -381,7 +381,7 @@ Each `providers` entry accepts:
 
 | Field | Description |
 |-------|-------------|
-| `provider_type` | Built-in backend to use: `openrouter`, `openai`, `openai-responses`, `anthropic`, `gemini`, `deepseek`, `glm`, `cerebras`, `opencode`, `kimi`, `requesty`, `opper`, `ollama`, or `custom`. Optional — defaults to the entry's alias when that alias matches a built-in name. `openai` speaks the Chat Completions API (`/v1/chat/completions`); `openai-responses` speaks the Responses API (`/v1/responses`) — see below. |
+| `provider_type` | Built-in backend to use: `openrouter`, `openai`, `openai-responses`, `anthropic`, `gemini`, `deepseek`, `glm`, `cerebras`, `opencode`, `kimi`, `requesty`, `opper`, `cheaperinference`, `uberllm`, `standardcompute`, `ollama`, or `custom`. Optional — defaults to the entry's alias when that alias matches a built-in name. `openai` speaks the Chat Completions API (`/v1/chat/completions`); `openai-responses` speaks the Responses API (`/v1/responses`) — see below. |
 | `base_url` | Endpoint base URL (for custom / self-hosted endpoints). |
 | `model` | Model name for this provider. |
 | `api_key` | Literal key or `${ENV_VAR}` interpolation. Takes precedence over `api_key_env`. |
@@ -597,6 +597,108 @@ keep the secret in `OPPER_API_KEY`:
 Requests go to `https://api.opper.ai/v3/compat`. Set `providers.opper.base_url`
 to point somewhere else; Dirge does not read a separate `OPPER_BASE_URL`
 variable.
+
+Reasoning effort is sent as a top-level `reasoning_effort` (`low`, `medium`, or
+`high`), with lower and higher Dirge levels clamped to that set and the field
+omitted when reasoning is off.
+
+### Cheaper Inference
+
+[Cheaper Inference](https://cheaperinference.com) is an OpenAI-compatible
+gateway. One API key reaches models from several labs. Model ids are bare, such
+as `gpt-5.4-mini` or `claude-sonnet-5`. It needs no `providers` entry. Create a
+key at <https://cheaperinference.com/signup>, export it and select the built-in:
+
+```bash
+export CHEAPER_INFERENCE_API_KEY="..."
+dirge --provider cheaperinference  # defaults to gpt-5.4-mini
+```
+
+Cheaper Inference is never picked by key autodetection; select it with
+`--provider cheaperinference` or `"provider": "cheaperinference"`. To pin
+another model, add only the model override and keep the secret in
+`CHEAPER_INFERENCE_API_KEY`:
+
+```json
+{
+  "provider": "cheaperinference",
+  "providers": {
+    "cheaperinference": {
+      "model": "claude-sonnet-5"
+    }
+  }
+}
+```
+
+Requests go to `https://api.cheaperinference.com/v1`. Set
+`providers.cheaperinference.base_url` to point somewhere else; Dirge does not
+read a separate `CHEAPER_INFERENCE_BASE_URL` variable.
+
+Reasoning effort is sent as a top-level `reasoning_effort` (`low`, `medium`, or
+`high`), with lower and higher Dirge levels clamped to that set and the field
+omitted when reasoning is off.
+
+### UberLLM
+
+[UberLLM](https://uberllm.dev) is an OpenAI-compatible gateway. One API key
+reaches text models from several labs, usually below list price (per-model
+prices at <https://uberllm.dev/models>). Model ids are `vendor/model`, such as
+`deepseek/deepseek-v4-flash` or `anthropic/claude-sonnet-4.6`. It needs no
+`providers` entry. Create a key at <https://uberllm.dev/signup>, export it and
+select the built-in:
+
+```bash
+export UBERLLM_API_KEY="..."
+dirge --provider uberllm  # defaults to deepseek/deepseek-v4-flash
+```
+
+UberLLM is never picked by key autodetection; select it with
+`--provider uberllm` or `"provider": "uberllm"`. To pin another model, add only
+the model override and keep the secret in `UBERLLM_API_KEY`:
+
+```json
+{
+  "provider": "uberllm",
+  "providers": {
+    "uberllm": {
+      "model": "anthropic/claude-sonnet-4.6"
+### Standard Compute
+
+[Standard Compute](https://standardcompute.com) is an OpenAI-compatible
+gateway. One API key reaches open and frontier models. The default model,
+`StandardCompute`, is routed: each request goes to the cheapest enabled model
+that can handle it, with automatic fallback. Pinned model ids use the
+`vendor/model` form listed by `GET https://api.stdcmpt.com/v1/models`. It needs
+no `providers` entry. Create a key at <https://standardcompute.com>, export it
+and select the built-in:
+
+```bash
+export STANDARDCOMPUTE_API_KEY="..."
+dirge --provider standardcompute  # defaults to StandardCompute
+```
+
+Standard Compute is never picked by key autodetection; select it with
+`--provider standardcompute` or `"provider": "standardcompute"`. To pin a
+model, add only the model override and keep the secret in
+`STANDARDCOMPUTE_API_KEY`:
+
+```json
+{
+  "provider": "standardcompute",
+  "providers": {
+    "standardcompute": {
+      "model": "deepseek/deepseek-v4-pro"
+    }
+  }
+}
+```
+
+Requests go to `https://api.uberllm.dev/v1`. Set `providers.uberllm.base_url`
+to point somewhere else; Dirge does not read a separate `UBERLLM_BASE_URL`
+variable.
+Requests go to `https://api.stdcmpt.com/v1`. Set
+`providers.standardcompute.base_url` to point somewhere else; Dirge does not
+read a separate `STANDARDCOMPUTE_BASE_URL` variable.
 
 Reasoning effort is sent as a top-level `reasoning_effort` (`low`, `medium`, or
 `high`), with lower and higher Dirge levels clamped to that set and the field
@@ -1252,6 +1354,7 @@ behavior (e.g. an alias for `/quit` works while the agent is running).
 | Variable | Purpose |
 |----------|---------|
 | `EXA_API_KEY` | API key for the built-in `websearch` tool and the default Exa MCP server. Without this the `websearch` tool emits a startup warning and is not registered. |
+| `DIRGE_WEBSEARCH_PROVIDER` | Pin the built-in `websearch` backend: `exa` or `parallel` (default: one of the two, picked at random per process), or `keenable` to use Keenable's keyless MCP endpoint (`https://api.keenable.ai/mcp-public`) with Exa as fallback. |
 | `DIRGE_WEBFETCH_ALLOW_PRIVATE` | Set to `1` (or any non-empty value) to allow `webfetch` to call private / loopback IPs. By default `webfetch` enforces SSRF protection — it refuses `localhost`, `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, and link-local addresses. Override only in trusted local-dev contexts; never set this in production environments that touch attacker-influenced URLs. |
 | `WEBSEARCH_ENABLED` / `WEBFETCH_ENABLED` | Force-enable the corresponding tool when not enabled via `tools.*` config. Useful in container builds where you set the toggle once via env rather than per-config-file. |
 | `DIRGE_PROMPT_CACHE_TTL` | `5m` or `1h`, overriding `[prompt_cache] ttl`. See [Prompt caching](#prompt-caching) for the cost tradeoff. |

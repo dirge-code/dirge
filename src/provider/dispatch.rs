@@ -55,6 +55,15 @@ pub enum AnyClient {
     Opper(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
+    CheaperInference(
+        openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
+    ),
+    UberLlm(
+        openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
+    ),
+    StandardCompute(
+        openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
+    ),
     Custom(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
@@ -92,6 +101,9 @@ impl AnyClient {
             AnyClient::Ollama(c) => AnyModel::Ollama(c.completion_model(name)),
             AnyClient::Requesty(c) => AnyModel::Requesty(c.completion_model(name)),
             AnyClient::Opper(c) => AnyModel::Opper(c.completion_model(name)),
+            AnyClient::CheaperInference(c) => AnyModel::CheaperInference(c.completion_model(name)),
+            AnyClient::UberLlm(c) => AnyModel::UberLlm(c.completion_model(name)),
+            AnyClient::StandardCompute(c) => AnyModel::StandardCompute(c.completion_model(name)),
             AnyClient::Custom(c) => AnyModel::Custom(c.completion_model(name)),
         }
     }
@@ -136,8 +148,12 @@ pub(crate) fn build_compaction_prompt(
 /// event loop runs it on a spawned task so the UI stays responsive. A stray
 /// delimiter in the output would corrupt the next turn's system prompt (where
 /// the summary is injected), so strip before returning.
-pub(crate) async fn run_compaction(model: AnyModel, prompt_text: String) -> anyhow::Result<String> {
-    let response = summarize::summarize_with_model(model, prompt_text).await?;
+pub(crate) async fn run_compaction(
+    model: AnyModel,
+    prompt_text: String,
+    chunk_timeout: std::time::Duration,
+) -> anyhow::Result<String> {
+    let response = summarize::summarize_with_model(model, prompt_text, chunk_timeout).await?;
     Ok(prompt::strip_compaction_delimiters(&response))
 }
 
@@ -413,6 +429,21 @@ pub enum AnyModel {
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
     ),
+    CheaperInference(
+        openai::completion::CompletionModel<
+            super::compressing_http::CompressingHttpClient<reqwest::Client>,
+        >,
+    ),
+    UberLlm(
+        openai::completion::CompletionModel<
+            super::compressing_http::CompressingHttpClient<reqwest::Client>,
+        >,
+    ),
+    StandardCompute(
+        openai::completion::CompletionModel<
+            super::compressing_http::CompressingHttpClient<reqwest::Client>,
+        >,
+    ),
     Custom(
         openai::completion::CompletionModel<
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
@@ -477,6 +508,9 @@ impl AnyModel {
             AnyModel::Ollama(m) => one_shot!(m),
             AnyModel::Requesty(m) => one_shot!(m),
             AnyModel::Opper(m) => one_shot!(m),
+            AnyModel::CheaperInference(m) => one_shot!(m),
+            AnyModel::UberLlm(m) => one_shot!(m),
+            AnyModel::StandardCompute(m) => one_shot!(m),
             AnyModel::Custom(m) => one_shot!(m),
         }
     }
@@ -537,6 +571,9 @@ impl AnyModel {
             AnyModel::Ollama(_) => "ollama",
             AnyModel::Requesty(_) => "requesty",
             AnyModel::Opper(_) => "opper",
+            AnyModel::CheaperInference(_) => "cheaperinference",
+            AnyModel::UberLlm(_) => "uberllm",
+            AnyModel::StandardCompute(_) => "standardcompute",
             AnyModel::Custom(_) => "custom",
         }
     }
@@ -563,6 +600,9 @@ impl AnyModel {
             AnyModel::Ollama(m) => m.model.clone(),
             AnyModel::Requesty(m) => m.model.clone(),
             AnyModel::Opper(m) => m.model.clone(),
+            AnyModel::CheaperInference(m) => m.model.clone(),
+            AnyModel::UberLlm(m) => m.model.clone(),
+            AnyModel::StandardCompute(m) => m.model.clone(),
             AnyModel::Custom(m) => m.model.clone(),
         }
     }
