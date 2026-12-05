@@ -3,7 +3,7 @@
 # taken on crates.io. The installed BINARY is still `dirge` (see [[bin]]),
 # so users run: `cargo install dirge-agent` then the `dirge` command.
 name = "dirge-agent"
-version = "0.25.7"
+version = "0.27.1"
 edition = "2024"
 # MSRV: edition 2024 needs 1.85, but the dependency tree (time, serde_with,
 # darling, instability) requires 1.88, and the patched russh 0.64 / pageant
@@ -164,7 +164,7 @@ semantic-sql = ["semantic", "dep:tree-sitter-sequel"]
 semantic-dafny = ["semantic", "dep:tree-sitter-dafny"]
 semantic-swift = ["semantic", "dep:tree-sitter-swift"]
 semantic-mojo = ["semantic", "dep:tree-sitter-language", "dep:cc"]
-plugin = ["dep:janetrs"]
+plugin = ["dep:janetrs", "dep:evil-janet"]
 # Clojure addon host: runs addons written in Clojure (.cljc/.cljrs) on an
 # embedded clojurust interpreter. Opt-in and not part of `default`,
 # `no-plugin` or `windows-default`. The clojurust crates are taken with
@@ -263,7 +263,7 @@ ratatui = { version = "0.30", default-features = false, features = ["crossterm"]
 ansi-to-tui = "8"
 vt100 = "0.16.2"
 sysinfo = { version = "0.39", default-features = false, features = ["system"] }
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 dirs = "6"
 jsonschema = { version = "0.49", default-features = false, features = ["resolve-http", "resolve-file", "tls-ring"] }
 # v4 randomness via getrandom on native.
@@ -329,7 +329,7 @@ async-stream = "0.3"
 # undercounts emoji (e.g. ✅ takes 2 cells in most terminals); markdown
 # tables misaligned the right border when cells contained them.
 unicode-width = "0.2"
-rmcp = { version = "3.1", optional = true, default-features = false, features = [
+rmcp = { version = "3.9", optional = true, default-features = false, features = [
     "client",
     "transport-child-process",
     "transport-streamable-http-client-reqwest",
@@ -373,6 +373,7 @@ tree-sitter-c = { version = "0.24", optional = true }
 tree-sitter-cpp = { version = "0.23", optional = true }
 streaming-iterator = { version = "0.1", optional = true }
 janetrs = { version = "0.8", optional = true }
+evil-janet = { version = "=1.41.3", optional = true }
 # Clojure addon host (`addons` feature). Every crate is pinned to one
 # clojurust revision and taken with default-features = false (see the
 # `addons` feature for why).
@@ -412,7 +413,7 @@ libkrun-sys = { version = "0.9.5", optional = true }
 # russh: pure-Rust SSH client (no libssh2/OpenSSL — uses the `ring` crypto
 # backend so the build needs no system OpenSSL or cmake). Used by the
 # microVM sandbox to execute commands inside the guest VM.
-russh = { version = "0.64.1", default-features = false, features = ["ring"], optional = true }
+russh = { version = "0.65.0", default-features = false, features = ["ring"], optional = true }
 # sha2 + hex: OCI layer digest verification for the microVM sandbox.
 # Every blob downloaded from the registry is SHA-256 hashed and compared
 # against the manifest's declared digest before extraction.
@@ -503,6 +504,14 @@ debug = 0
 #     already been unwound off the run stack and removed from active_tasks, so
 #     without a root the GC collects it (and its env table) before
 #     janet_dyn("err-color") reads janet_vm.fiber->env.
+# Neither fix is upstream as of 1.41.3, so the vendored tree must keep carrying
+# them across bumps. The dependency is pinned to an exact version that equals
+# the vendored crate's: the pin is what the published crate resolves with
+# (the [patch] is stripped on `cargo publish`), so the exact version must be
+# one that builds on current toolchains — 1.37.2 needs bindgen 0.70, which
+# emits opaque one-field structs against libclang 23 (#882), and that broke
+# the 0.27.0 crates.io publish. Raising the pin therefore means rebasing
+# vendor/evil-janet onto the new release, or the patch silently stops
+# applying and the two fixes above are lost from every binary build.
 [patch.crates-io]
 evil-janet = { path = "vendor/evil-janet" }
-
