@@ -19,7 +19,7 @@ use crate::extras::acp::config::AcpServerConfig;
 ///
 /// `provider_type` is optional: when the alias matches a built-in
 /// (anthropic, cerebras, deepseek, gemini, glm, kimi, ollama, openai, opencode,
-/// openrouter, requesty, opper, cheaperinference, or custom), it is inferred from the key. Set it only when aliasing
+/// openrouter, requesty, opper, cheaperinference, uberllm, standardcompute, or custom), it is inferred from the key. Set it only when aliasing
 /// a built-in backend under a different name — e.g.
 /// `"ollama": { "provider_type": "openai", "base_url": "..." }`
 /// aliases the OpenAI-compatible backend under the alias `ollama`.
@@ -338,6 +338,8 @@ fn provider_type_supports_images(provider_type: Option<&str>) -> bool {
             | Some("requesty")
             | Some("opper")
             | Some("cheaperinference")
+            | Some("uberllm")
+            | Some("standardcompute")
     )
 }
 
@@ -2319,7 +2321,13 @@ impl Config {
             o.map(std::time::Duration::from_secs).unwrap_or(default)
         };
         crate::timeout::Timeouts {
-            stream_chunk: or_default(c.stream_chunk_secs, d.stream_chunk),
+            // `[timeouts].stream_chunk_secs` wins, then the top-level
+            // `stream_chunk_timeout_secs`, so this agrees with
+            // `resolve_stream_chunk_timeout` for the no-provider case.
+            stream_chunk: or_default(
+                c.stream_chunk_secs.or(self.stream_chunk_timeout_secs),
+                d.stream_chunk,
+            ),
             request_establish: or_default(c.request_establish_secs, d.request_establish),
             tool_call_gap: or_default(c.tool_call_gap_secs, d.tool_call_gap),
             tool_call: or_default(c.tool_call_secs, d.tool_call),
@@ -2687,7 +2695,7 @@ pub fn load() -> Config {
                     "error: provider {:?} has invalid provider_type {:?}.\n\
                      Either the alias must match a built-in (openrouter, openai,\n\
                      openai-responses, anthropic, gemini, deepseek, glm, cerebras,\n\
-                     opencode, ollama, requesty, opper, cheaperinference, custom) or set `provider_type` explicitly\n\
+                     opencode, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, custom) or set `provider_type` explicitly\n\
                      to one of those.",
                     name, ptype,
                 );
@@ -3947,6 +3955,37 @@ mod provider_role_tests {
     }
 
     #[test]
+    fn top_level_stream_chunk_timeout_feeds_resolve_timeouts() {
+        // `resolve_stream_chunk_timeout` honours the top-level key, but the
+        // agent loop's judge / compaction / post-session helpers read the
+        // process-wide `Timeouts::get().stream_chunk`, which comes from
+        // `resolve_timeouts`. Both must agree or a user who sets only the
+        // top-level key gets 86400s on the stream and 120s on the judges.
+        let cfg = cfg_with_providers(r#"{"stream_chunk_timeout_secs": 86400}"#);
+        assert_eq!(
+            cfg.resolve_timeouts().stream_chunk,
+            std::time::Duration::from_secs(86_400)
+        );
+        assert_eq!(
+            cfg.resolve_stream_chunk_timeout("any"),
+            cfg.resolve_timeouts().stream_chunk
+        );
+    }
+
+    #[test]
+    fn timeouts_table_still_overrides_top_level_for_resolve_timeouts() {
+        // The `[timeouts]` table is the finer-grained knob; it keeps winning
+        // inside `resolve_timeouts` so existing configs are unaffected.
+        let cfg = cfg_with_providers(
+            r#"{"stream_chunk_timeout_secs": 86400, "timeouts": {"stream_chunk_secs": 900}}"#,
+        );
+        assert_eq!(
+            cfg.resolve_timeouts().stream_chunk,
+            std::time::Duration::from_secs(900)
+        );
+    }
+
+    #[test]
     fn resolve_role_default_returns_provider_entry() {
         let cfg = cfg_with_providers(
             r#"{
@@ -4035,6 +4074,30 @@ mod provider_role_tests {
             .expect("bare Cheaper Inference built-in should resolve");
 
         assert_eq!(name, "cheaperinference");
+        assert!(entry.provider_type.is_none());
+        assert!(entry.model.is_none());
+    }
+
+    #[test]
+    fn uberllm_bare_builtin_alias_resolves_without_provider_entry() {
+        let cfg = cfg_with_providers(r#"{"provider":"uberllm"}"#);
+        let (name, entry) = cfg
+            .resolve_role(ConfigRole::Default)
+            .expect("bare UberLLM built-in should resolve");
+
+        assert_eq!(name, "uberllm");
+        assert!(entry.provider_type.is_none());
+        assert!(entry.model.is_none());
+    }
+
+    #[test]
+    fn standard_compute_bare_builtin_alias_resolves_without_provider_entry() {
+        let cfg = cfg_with_providers(r#"{"provider":"standardcompute"}"#);
+        let (name, entry) = cfg
+            .resolve_role(ConfigRole::Default)
+            .expect("bare Standard Compute built-in should resolve");
+
+        assert_eq!(name, "standardcompute");
         assert!(entry.provider_type.is_none());
         assert!(entry.model.is_none());
     }
