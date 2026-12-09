@@ -19,7 +19,7 @@ use crate::extras::acp::config::AcpServerConfig;
 ///
 /// `provider_type` is optional: when the alias matches a built-in
 /// (anthropic, cerebras, deepseek, gemini, glm, kimi, ollama, openai, opencode,
-/// openrouter, requesty, opper, cheaperinference, uberllm, standardcompute, or custom), it is inferred from the key. Set it only when aliasing
+/// openrouter, requesty, opper, cheaperinference, martllm, standardcompute, or custom), it is inferred from the key. Set it only when aliasing
 /// a built-in backend under a different name — e.g.
 /// `"ollama": { "provider_type": "openai", "base_url": "..." }`
 /// aliases the OpenAI-compatible backend under the alias `ollama`.
@@ -338,6 +338,7 @@ fn provider_type_supports_images(provider_type: Option<&str>) -> bool {
             | Some("requesty")
             | Some("opper")
             | Some("cheaperinference")
+            | Some("martllm")
             | Some("uberllm")
             | Some("standardcompute")
     )
@@ -2531,7 +2532,7 @@ pub fn load() -> Config {
                     "error: provider {:?} has invalid provider_type {:?}.\n\
                      Either the alias must match a built-in (openrouter, openai,\n\
                      openai-responses, anthropic, gemini, deepseek, glm, cerebras,\n\
-                     opencode, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, custom) or set `provider_type` explicitly\n\
+                     opencode, ollama, requesty, opper, cheaperinference, martllm, standardcompute, custom) or set `provider_type` explicitly\n\
                      to one of those.",
                     name, ptype,
                 );
@@ -3859,15 +3860,40 @@ mod provider_role_tests {
     }
 
     #[test]
-    fn uberllm_bare_builtin_alias_resolves_without_provider_entry() {
+    fn martllm_bare_builtin_alias_resolves_without_provider_entry() {
+        let cfg = cfg_with_providers(r#"{"provider":"martllm"}"#);
+        let (name, entry) = cfg
+            .resolve_role(ConfigRole::Default)
+            .expect("bare MartLLM built-in should resolve");
+
+        assert_eq!(name, "martllm");
+        assert!(entry.provider_type.is_none());
+        assert!(entry.model.is_none());
+    }
+
+    #[test]
+    fn old_uberllm_config_still_resolves_to_martllm() {
+        // MartLLM was called UberLLM. A config written before the rename,
+        // bare or with a `providers.uberllm` entry, resolves as it did.
         let cfg = cfg_with_providers(r#"{"provider":"uberllm"}"#);
         let (name, entry) = cfg
             .resolve_role(ConfigRole::Default)
-            .expect("bare UberLLM built-in should resolve");
-
+            .expect("bare old UberLLM name should still resolve");
         assert_eq!(name, "uberllm");
         assert!(entry.provider_type.is_none());
-        assert!(entry.model.is_none());
+
+        let cfg = cfg_with_providers(
+            r#"{"provider":"uberllm","providers":{"uberllm":{"model":"anthropic/claude-sonnet-4.6"}}}"#,
+        );
+        let (name, entry) = cfg
+            .resolve_role(ConfigRole::Default)
+            .expect("old UberLLM entry should still resolve");
+        assert_eq!(name, "uberllm");
+        assert_eq!(entry.model.as_deref(), Some("anthropic/claude-sonnet-4.6"));
+        assert_eq!(
+            crate::provider::parse_provider(&Config::provider_type_of(&name, &entry)),
+            crate::provider::parse_provider("martllm"),
+        );
     }
 
     #[test]

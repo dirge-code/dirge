@@ -375,7 +375,7 @@ pub(crate) enum AnyAgentInner {
             compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
     ),
-    UberLlm(
+    MartLlm(
         openai::completion::CompletionModel<
             compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
@@ -915,7 +915,7 @@ impl AnyAgent {
             AnyAgentInner::Requesty(_) => "requesty",
             AnyAgentInner::Opper(_) => "opper",
             AnyAgentInner::CheaperInference(_) => "cheaperinference",
-            AnyAgentInner::UberLlm(_) => "uberllm",
+            AnyAgentInner::MartLlm(_) => "martllm",
             AnyAgentInner::StandardCompute(_) => "standardcompute",
             AnyAgentInner::Custom(_) => "custom",
         }
