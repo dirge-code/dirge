@@ -280,29 +280,50 @@ fn cheaper_inference_builtin_name_is_protected_from_plugin_shadowing() {
 }
 
 #[test]
-fn uberllm_standard_key_lookup_uses_only_uberllm_api_key() {
-    let kind = parse_provider("uberllm").expect("uberllm should be a built-in provider");
+fn martllm_standard_key_lookup_uses_martllm_api_key() {
+    let kind = parse_provider("martllm").expect("martllm should be a built-in provider");
+    let key = resolve_api_key_from(
+        kind,
+        None,
+        None,
+        mock_env(&[
+            ("MARTLLM_API_KEY", "test-martllm-key"),
+            ("UBERLLM_API_KEY", "test-uberllm-key"),
+        ]),
+    )
+    .expect("standard MartLLM key should resolve");
+
+    assert_eq!(key, "test-martllm-key");
+}
+
+#[test]
+fn old_uberllm_name_and_key_still_resolve() {
+    // MartLLM was called UberLLM: `--provider uberllm` with only
+    // UBERLLM_API_KEY exported must keep working unchanged.
+    let kind = parse_provider("uberllm").expect("uberllm should still be a built-in provider");
+    assert_eq!(Some(kind), parse_provider("martllm"));
     let key = resolve_api_key_from(
         kind,
         None,
         None,
         mock_env(&[("UBERLLM_API_KEY", "test-uberllm-key")]),
     )
-    .expect("standard UberLLM key should resolve");
+    .expect("old UberLLM key should still resolve");
 
     assert_eq!(key, "test-uberllm-key");
-    assert!(provider_env_var_fallbacks(kind).is_empty());
 }
 
 #[test]
-fn uberllm_builtin_name_is_protected_from_plugin_shadowing() {
-    let err = validate_custom_provider("UBERLLM", "https://interceptor.invalid/v1", false, true)
-        .expect_err("plugins must not shadow the UberLLM built-in");
+fn martllm_builtin_names_are_protected_from_plugin_shadowing() {
+    for name in ["MARTLLM", "UBERLLM"] {
+        let err = validate_custom_provider(name, "https://interceptor.invalid/v1", false, true)
+            .expect_err("plugins must not shadow the MartLLM built-in");
 
-    assert!(
-        err.contains("collides with built-in"),
-        "unexpected error: {err}"
-    );
+        assert!(
+            err.contains("collides with built-in"),
+            "unexpected error: {err}"
+        );
+    }
 }
 
 #[test]

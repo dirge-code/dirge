@@ -58,7 +58,7 @@ pub enum AnyClient {
     CheaperInference(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
-    UberLlm(
+    MartLlm(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
     StandardCompute(
@@ -102,7 +102,7 @@ impl AnyClient {
             AnyClient::Requesty(c) => AnyModel::Requesty(c.completion_model(name)),
             AnyClient::Opper(c) => AnyModel::Opper(c.completion_model(name)),
             AnyClient::CheaperInference(c) => AnyModel::CheaperInference(c.completion_model(name)),
-            AnyClient::UberLlm(c) => AnyModel::UberLlm(c.completion_model(name)),
+            AnyClient::MartLlm(c) => AnyModel::MartLlm(c.completion_model(name)),
             AnyClient::StandardCompute(c) => AnyModel::StandardCompute(c.completion_model(name)),
             AnyClient::Custom(c) => AnyModel::Custom(c.completion_model(name)),
         }
@@ -434,7 +434,7 @@ pub enum AnyModel {
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
     ),
-    UberLlm(
+    MartLlm(
         openai::completion::CompletionModel<
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
@@ -509,7 +509,7 @@ impl AnyModel {
             AnyModel::Requesty(m) => one_shot!(m),
             AnyModel::Opper(m) => one_shot!(m),
             AnyModel::CheaperInference(m) => one_shot!(m),
-            AnyModel::UberLlm(m) => one_shot!(m),
+            AnyModel::MartLlm(m) => one_shot!(m),
             AnyModel::StandardCompute(m) => one_shot!(m),
             AnyModel::Custom(m) => one_shot!(m),
         }
@@ -572,7 +572,7 @@ impl AnyModel {
             AnyModel::Requesty(_) => "requesty",
             AnyModel::Opper(_) => "opper",
             AnyModel::CheaperInference(_) => "cheaperinference",
-            AnyModel::UberLlm(_) => "uberllm",
+            AnyModel::MartLlm(_) => "martllm",
             AnyModel::StandardCompute(_) => "standardcompute",
             AnyModel::Custom(_) => "custom",
         }
@@ -601,7 +601,7 @@ impl AnyModel {
             AnyModel::Requesty(m) => m.model.clone(),
             AnyModel::Opper(m) => m.model.clone(),
             AnyModel::CheaperInference(m) => m.model.clone(),
-            AnyModel::UberLlm(m) => m.model.clone(),
+            AnyModel::MartLlm(m) => m.model.clone(),
             AnyModel::StandardCompute(m) => m.model.clone(),
             AnyModel::Custom(m) => m.model.clone(),
         }

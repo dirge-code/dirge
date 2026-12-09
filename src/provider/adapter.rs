@@ -149,9 +149,10 @@ pub fn reasoning_profile(provider: Option<&str>, model: Option<&str>) -> Reasoni
             effort: EffortWire::TopLevelStandardEffort,
             disable: DisableWire::None,
         },
-        // UberLLM is an OpenAI-compatible gateway whose chat/completions path
-        // reads the top-level `reasoning_effort`, the Requesty shape.
-        Some("uberllm") => ReasoningProfile {
+        // MartLLM (formerly UberLLM, whose name stays as an alias) is an
+        // OpenAI-compatible gateway whose chat/completions path reads the
+        // top-level `reasoning_effort`, the Requesty shape.
+        Some("martllm") | Some("uberllm") => ReasoningProfile {
             effort: EffortWire::TopLevelStandardEffort,
             disable: DisableWire::None,
         },
@@ -609,6 +610,11 @@ mod tests {
             ),
             (
                 "cheaperinference",
+                EffortWire::TopLevelStandardEffort,
+                DisableWire::None,
+            ),
+            (
+                "martllm",
                 EffortWire::TopLevelStandardEffort,
                 DisableWire::None,
             ),
@@ -1265,8 +1271,8 @@ mod max_tokens_tests {
     }
 
     #[test]
-    fn uberllm_uses_standard_top_level_effort_without_disable_knob() {
-        let profile = reasoning_profile(Some("uberllm"), None);
+    fn martllm_uses_standard_top_level_effort_without_disable_knob() {
+        let profile = reasoning_profile(Some("martllm"), None);
         for (level, expected) in [
             (ThinkingLevel::Minimal, "low"),
             (ThinkingLevel::Low, "low"),
@@ -1277,11 +1283,11 @@ mod max_tokens_tests {
         ] {
             let params = profile
                 .effort_params(level, None)
-                .expect("enabled UberLLM reasoning should produce params");
+                .expect("enabled MartLLM reasoning should produce params");
             assert_eq!(
                 params,
                 serde_json::json!({ "reasoning_effort": expected }),
-                "unexpected UberLLM params for {level:?}",
+                "unexpected MartLLM params for {level:?}",
             );
             assert!(params.get("reasoning").is_none());
         }
