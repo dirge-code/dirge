@@ -385,6 +385,11 @@ pub(crate) enum AnyAgentInner {
             compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
     ),
+    Hopscotch(
+        openai::completion::CompletionModel<
+            compressing_http::CompressingHttpClient<reqwest::Client>,
+        >,
+    ),
     Custom(
         openai::completion::CompletionModel<
             compressing_http::CompressingHttpClient<reqwest::Client>,
@@ -917,6 +922,7 @@ impl AnyAgent {
             AnyAgentInner::CheaperInference(_) => "cheaperinference",
             AnyAgentInner::UberLlm(_) => "uberllm",
             AnyAgentInner::StandardCompute(_) => "standardcompute",
+            AnyAgentInner::Hopscotch(_) => "hopscotch",
             AnyAgentInner::Custom(_) => "custom",
         }
     }

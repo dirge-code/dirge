@@ -158,6 +158,14 @@ macro_rules! dispatch_stream_fn {
                 $model_name,
                 $filter,
             ),
+            $enum::Hopscotch($bind) => __stream_fn(
+                $model,
+                $tools,
+                $timeout,
+                Some("hopscotch".to_string()),
+                $model_name,
+                $filter,
+            ),
             $enum::Custom($bind) => {
                 __stream_fn($model, $tools, $timeout, $provider, $model_name, $filter)
             }

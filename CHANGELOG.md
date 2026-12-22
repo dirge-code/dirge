@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- Hopscotch as a built-in provider. Set `HOPSCOTCH_API_KEY` and select it with
+  `--provider hopscotch` (or a `providers.hopscotch` entry); defaults to
+  `z-ai/glm-5.3` against `https://api.hopscotchlabs.ai/v1`. Reasoning effort
+  goes out as a top-level `reasoning_effort`: `low`/`high`/`max` for GLM model
+  ids, clamped to `low`/`medium`/`high` for others. It is not part of key
+  autodetection.
+
 ## [0.27.1] - 2026-11-23
 
 ### Fixed

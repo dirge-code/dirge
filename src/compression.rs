@@ -186,6 +186,7 @@ fn accepts_prompt_cache_key(kind: crate::provider::ProviderKind) -> bool {
         | K::CheaperInference
         | K::UberLlm
         | K::StandardCompute
+        | K::Hopscotch
         | K::Custom => false,
     }
 }
@@ -227,6 +228,7 @@ mod tests {
             ProviderKind::CheaperInference,
             ProviderKind::UberLlm,
             ProviderKind::StandardCompute,
+            ProviderKind::Hopscotch,
             ProviderKind::Custom,
         ] {
             assert!(

@@ -64,6 +64,9 @@ pub enum AnyClient {
     StandardCompute(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
+    Hopscotch(
+        openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
+    ),
     Custom(
         openai::CompletionsClient<super::compressing_http::CompressingHttpClient<reqwest::Client>>,
     ),
@@ -104,6 +107,7 @@ impl AnyClient {
             AnyClient::CheaperInference(c) => AnyModel::CheaperInference(c.completion_model(name)),
             AnyClient::UberLlm(c) => AnyModel::UberLlm(c.completion_model(name)),
             AnyClient::StandardCompute(c) => AnyModel::StandardCompute(c.completion_model(name)),
+            AnyClient::Hopscotch(c) => AnyModel::Hopscotch(c.completion_model(name)),
             AnyClient::Custom(c) => AnyModel::Custom(c.completion_model(name)),
         }
     }
@@ -444,6 +448,11 @@ pub enum AnyModel {
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
         >,
     ),
+    Hopscotch(
+        openai::completion::CompletionModel<
+            super::compressing_http::CompressingHttpClient<reqwest::Client>,
+        >,
+    ),
     Custom(
         openai::completion::CompletionModel<
             super::compressing_http::CompressingHttpClient<reqwest::Client>,
@@ -511,6 +520,7 @@ impl AnyModel {
             AnyModel::CheaperInference(m) => one_shot!(m),
             AnyModel::UberLlm(m) => one_shot!(m),
             AnyModel::StandardCompute(m) => one_shot!(m),
+            AnyModel::Hopscotch(m) => one_shot!(m),
             AnyModel::Custom(m) => one_shot!(m),
         }
     }
@@ -574,6 +584,7 @@ impl AnyModel {
             AnyModel::CheaperInference(_) => "cheaperinference",
             AnyModel::UberLlm(_) => "uberllm",
             AnyModel::StandardCompute(_) => "standardcompute",
+            AnyModel::Hopscotch(_) => "hopscotch",
             AnyModel::Custom(_) => "custom",
         }
     }
@@ -603,6 +614,7 @@ impl AnyModel {
             AnyModel::CheaperInference(m) => m.model.clone(),
             AnyModel::UberLlm(m) => m.model.clone(),
             AnyModel::StandardCompute(m) => m.model.clone(),
+            AnyModel::Hopscotch(m) => m.model.clone(),
             AnyModel::Custom(m) => m.model.clone(),
         }
     }

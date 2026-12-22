@@ -29,6 +29,7 @@ pub enum ProviderKind {
     CheaperInference,
     UberLlm,
     StandardCompute,
+    Hopscotch,
     Custom,
 }
 
@@ -54,6 +55,7 @@ pub fn default_model_for(provider_name: &str) -> &'static str {
         Some(ProviderKind::CheaperInference) => "gpt-5.4-mini",
         Some(ProviderKind::UberLlm) => "deepseek/deepseek-v4-flash",
         Some(ProviderKind::StandardCompute) => "StandardCompute",
+        Some(ProviderKind::Hopscotch) => "z-ai/glm-5.3",
         // OpenRouter + Custom + unknown — keep the historical default
         // since OpenRouter wants the `vendor/model` form.
         _ => "deepseek/deepseek-v4-flash",
@@ -135,6 +137,7 @@ pub fn parse_provider(name: &str) -> Option<ProviderKind> {
         "cheaperinference" => Some(ProviderKind::CheaperInference),
         "uberllm" => Some(ProviderKind::UberLlm),
         "standardcompute" => Some(ProviderKind::StandardCompute),
+        "hopscotch" => Some(ProviderKind::Hopscotch),
         "custom" => Some(ProviderKind::Custom),
         _ => None,
     }
@@ -394,6 +397,7 @@ fn kind_label(kind: ProviderKind) -> &'static str {
         ProviderKind::CheaperInference => "cheaperinference",
         ProviderKind::UberLlm => "uberllm",
         ProviderKind::StandardCompute => "standardcompute",
+        ProviderKind::Hopscotch => "hopscotch",
         ProviderKind::Custom => "custom",
     }
 }
@@ -559,6 +563,7 @@ const BUILTIN_PROVIDER_NAMES: &[&str] = &[
     "cheaperinference",
     "uberllm",
     "standardcompute",
+    "hopscotch",
     "custom",
 ];
 
@@ -711,6 +716,7 @@ fn provider_env_var(kind: ProviderKind) -> &'static str {
         ProviderKind::CheaperInference => "CHEAPER_INFERENCE_API_KEY",
         ProviderKind::UberLlm => "UBERLLM_API_KEY",
         ProviderKind::StandardCompute => "STANDARDCOMPUTE_API_KEY",
+        ProviderKind::Hopscotch => "HOPSCOTCH_API_KEY",
         ProviderKind::Custom => "CUSTOM_API_KEY",
     }
 }
@@ -1129,6 +1135,37 @@ mod standard_compute_identity_tests {
                 .iter()
                 .all(|(_, provider)| *provider != "standardcompute"),
             "Standard Compute must be selected explicitly",
+        );
+    }
+}
+
+#[cfg(test)]
+mod hopscotch_identity_tests {
+    use super::*;
+
+    #[test]
+    fn hopscotch_parses_case_insensitively_and_defaults_to_a_pinned_model() {
+        for name in ["hopscotch", "HOPSCOTCH", "Hopscotch"] {
+            assert_eq!(
+                parse_provider(name).map(kind_label),
+                Some("hopscotch"),
+                "provider name {name:?} should resolve canonically",
+            );
+        }
+        assert_eq!(default_model_for("hopscotch"), "z-ai/glm-5.3");
+        assert_eq!(
+            provider_env_var(ProviderKind::Hopscotch),
+            "HOPSCOTCH_API_KEY"
+        );
+    }
+
+    #[test]
+    fn hopscotch_is_not_autodetected() {
+        assert!(
+            PROVIDER_AUTODETECT_ORDER
+                .iter()
+                .all(|(_, provider)| *provider != "hopscotch"),
+            "Hopscotch must be selected explicitly",
         );
     }
 }

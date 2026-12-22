@@ -389,6 +389,7 @@ pub async fn build_agent(
         AnyModel::CheaperInference(m) => build_inner!(m, CheaperInference),
         AnyModel::UberLlm(m) => build_inner!(m, UberLlm),
         AnyModel::StandardCompute(m) => build_inner!(m, StandardCompute),
+        AnyModel::Hopscotch(m) => build_inner!(m, Hopscotch),
         AnyModel::Custom(m) => build_inner!(m, Custom),
     };
 
@@ -517,7 +518,7 @@ pub async fn build_agent(
                 eprintln!(
                     "error: escalation_provider '{}' is configured but does not match any entry \
                      in `providers` or any built-in (anthropic/openai/deepseek/glm/cerebras/\
-                     opencode/gemini/ollama/openrouter/requesty/opper/cheaperinference/uberllm/standardcompute). Either add it under `providers` or remove \
+                     opencode/gemini/ollama/openrouter/requesty/opper/cheaperinference/uberllm/standardcompute/hopscotch). Either add it under `providers` or remove \
                      the `escalation_provider` setting.",
                     alias
                 );
