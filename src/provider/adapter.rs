@@ -161,6 +161,14 @@ pub fn reasoning_profile(provider: Option<&str>, model: Option<&str>) -> Reasoni
             effort: EffortWire::TopLevelStandardEffort,
             disable: DisableWire::None,
         },
+        // Hopscotch is an OpenAI-compatible router that passes the top-level
+        // `reasoning_effort` through to the upstream model. GLM ids (the
+        // default, `z-ai/glm-5.3`) reject `medium`, so they get the GLM
+        // mapping; every other id gets the standard three-value set.
+        Some("hopscotch") => ReasoningProfile {
+            effort: hopscotch_effort_wire(model),
+            disable: DisableWire::None,
+        },
         Some("openai") => ReasoningProfile {
             effort: EffortWire::NestedEffort,
             disable: DisableWire::None,
@@ -263,6 +271,17 @@ fn thinking_level_to_glm_effort(level: ThinkingLevel) -> Option<&'static str> {
         ThinkingLevel::Minimal | ThinkingLevel::Low => Some("low"),
         ThinkingLevel::Medium | ThinkingLevel::High => Some("high"),
         ThinkingLevel::Xhigh | ThinkingLevel::Max => Some("max"),
+    }
+}
+
+fn hopscotch_effort_wire(model: Option<&str>) -> EffortWire {
+    let is_glm = model
+        .and_then(|id| id.trim().rsplit('/').next())
+        .is_some_and(|bare| bare.to_ascii_lowercase().starts_with("glm-"));
+    if is_glm {
+        EffortWire::TopLevelEffortGlm
+    } else {
+        EffortWire::TopLevelStandardEffort
     }
 }
 
@@ -619,6 +638,11 @@ mod tests {
             ),
             (
                 "standardcompute",
+                EffortWire::TopLevelStandardEffort,
+                DisableWire::None,
+            ),
+            (
+                "hopscotch",
                 EffortWire::TopLevelStandardEffort,
                 DisableWire::None,
             ),
@@ -1314,6 +1338,36 @@ mod max_tokens_tests {
 
         assert_eq!(profile.effort_params(ThinkingLevel::Off, None), None);
         assert_eq!(profile.disable_params(), None);
+    }
+
+    #[test]
+    fn hopscotch_glm_models_use_glm_effort_and_others_the_standard_set() {
+        let glm = reasoning_profile(Some("hopscotch"), Some("z-ai/glm-5.3"));
+        assert_eq!(glm.effort, EffortWire::TopLevelEffortGlm);
+        assert_eq!(glm.disable, DisableWire::None);
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Low, "low"),
+            (ThinkingLevel::Medium, "high"),
+            (ThinkingLevel::High, "high"),
+            (ThinkingLevel::Xhigh, "max"),
+            (ThinkingLevel::Max, "max"),
+        ] {
+            assert_eq!(
+                glm.effort_params(level, None),
+                Some(serde_json::json!({ "reasoning_effort": expected })),
+                "unexpected Hopscotch GLM params for {level:?}",
+            );
+        }
+
+        let other = reasoning_profile(Some("hopscotch"), Some("deepinfra/some-model"));
+        assert_eq!(other.effort, EffortWire::TopLevelStandardEffort);
+        assert_eq!(
+            other.effort_params(ThinkingLevel::Medium, None),
+            Some(serde_json::json!({ "reasoning_effort": "medium" })),
+        );
+        assert_eq!(glm.effort_params(ThinkingLevel::Off, None), None);
+        assert_eq!(glm.disable_params(), None);
     }
 
     /// Only the budget-shaped wire needs this. Effort-string providers send

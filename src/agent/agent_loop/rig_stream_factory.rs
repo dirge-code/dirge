@@ -1229,6 +1229,8 @@ pub fn loop_tool_to_rig_definition(tool: &dyn LoopTool) -> ToolDefinition {
 ///   - "cheaperinference": same top-level shape and clamping as cerebras.
 ///   - "uberllm": same top-level shape and clamping as cerebras.
 ///   - "standardcompute": same top-level shape and clamping as cerebras.
+///   - "hopscotch": same top-level shape; GLM model ids use the GLM
+///     `low`/`high`/`max` mapping, other ids the cerebras clamping.
 ///   - "openai" / "custom" (openai-shaped): `{ "reasoning":
 ///     { "effort": "low" | "medium" | "high" | "xhigh" | "max" } }`
 ///     per OpenAI Responses spec — Xhigh and Max pass through
@@ -3153,6 +3155,31 @@ mod tests {
         let opts = opts_with_reasoning(ThinkingLevel::Off);
         assert_eq!(
             build_provider_additional_params(Some("standardcompute"), None, &opts),
+            None,
+        );
+    }
+
+    #[test]
+    fn hopscotch_reasoning_maps_to_top_level_effort() {
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Medium, "high"),
+            (ThinkingLevel::Max, "max"),
+        ] {
+            let opts = opts_with_reasoning(level);
+            let params =
+                build_provider_additional_params(Some("hopscotch"), Some("z-ai/glm-5.3"), &opts)
+                    .expect("Hopscotch reasoning should produce request params");
+
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected Hopscotch request params for {level:?}",
+            );
+        }
+        let opts = opts_with_reasoning(ThinkingLevel::Off);
+        assert_eq!(
+            build_provider_additional_params(Some("hopscotch"), Some("z-ai/glm-5.3"), &opts),
             None,
         );
     }

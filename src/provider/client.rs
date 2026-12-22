@@ -270,6 +270,7 @@ fn resolve_provider_base_url(
         ProviderKind::CheaperInference => (None, Some("https://api.cheaperinference.com/v1")),
         ProviderKind::UberLlm => (None, Some("https://api.uberllm.dev/v1")),
         ProviderKind::StandardCompute => (None, Some("https://api.stdcmpt.com/v1")),
+        ProviderKind::Hopscotch => (None, Some("https://api.hopscotchlabs.ai/v1")),
         ProviderKind::Kimi => (
             Some("KIMI_CODE_BASE_URL"),
             Some(crate::auth::kimi_device::KIMI_CODE_BASE_URL),
@@ -335,7 +336,7 @@ where
     } = request_context;
     let info = resolve_provider_info(provider_name, providers).ok_or_else(|| {
         anyhow::anyhow!(
-            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, custom",
+            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, hopscotch, custom",
             provider_name
         )
     })?;
@@ -733,6 +734,14 @@ where
                 .base_url(require_base_url(info.kind, base_url.as_deref())?)
                 .http_headers(headers);
             Ok(AnyClient::StandardCompute(b.build()?))
+        }
+        ProviderKind::Hopscotch => {
+            let b = openai::CompletionsClient::builder()
+                .http_client(compressing(reqwest_no_timeout(), ProviderKind::Hopscotch))
+                .api_key(&key)
+                .base_url(require_base_url(info.kind, base_url.as_deref())?)
+                .http_headers(headers);
+            Ok(AnyClient::Hopscotch(b.build()?))
         }
         ProviderKind::Custom => {
             let base_url = base_url.ok_or_else(|| {
@@ -1177,6 +1186,7 @@ fn wire_kind(kind: ProviderKind) -> crate::llmtrim::ir::ProviderKind {
         | ProviderKind::CheaperInference
         | ProviderKind::UberLlm
         | ProviderKind::StandardCompute
+        | ProviderKind::Hopscotch
         | ProviderKind::Custom => Wire::OpenAi,
     }
 }
@@ -1451,6 +1461,7 @@ mod tests {
             ),
             (ProviderKind::UberLlm, "https://api.uberllm.dev/v1"),
             (ProviderKind::StandardCompute, "https://api.stdcmpt.com/v1"),
+            (ProviderKind::Hopscotch, "https://api.hopscotchlabs.ai/v1"),
             (
                 ProviderKind::Kimi,
                 crate::auth::kimi_device::KIMI_CODE_BASE_URL,
@@ -2743,6 +2754,70 @@ mod tests {
 
         assert!(
             message.contains("STANDARDCOMPUTE_API_KEY"),
+            "unexpected error: {message}"
+        );
+        assert!(!message.contains("test-openai-key-must-not-leak"));
+    }
+
+    fn parsed_hopscotch_kind() -> ProviderKind {
+        crate::provider::parse_provider("hopscotch")
+            .expect("hopscotch should resolve through the production parser")
+    }
+
+    #[test]
+    fn hopscotch_default_base_url_is_api_v1() {
+        let got = resolve_provider_base_url(parsed_hopscotch_kind(), None, no_env)
+            .expect("Hopscotch default URL should resolve");
+
+        assert_eq!(got.as_deref(), Some("https://api.hopscotchlabs.ai/v1"));
+    }
+
+    #[test]
+    fn hopscotch_configured_https_base_url_overrides_default() {
+        let got = resolve_provider_base_url(
+            parsed_hopscotch_kind(),
+            Some("https://gateway.example.com/v1".to_string()),
+            no_env,
+        )
+        .expect("configured Hopscotch URL should resolve");
+
+        assert_eq!(got.as_deref(), Some("https://gateway.example.com/v1"));
+    }
+
+    #[test]
+    fn hopscotch_client_builds_from_only_hopscotch_api_key() {
+        let client = create_client_with(
+            "hopscotch",
+            None,
+            &HashMap::new(),
+            |name| (name == "HOPSCOTCH_API_KEY").then(|| "test-hopscotch-key".to_string()),
+            || Ok(None),
+        )
+        .expect("Hopscotch client should build from its standard environment key");
+        let model = client.completion_model("z-ai/glm-5.3");
+
+        assert_eq!(
+            (model.provider_name(), model.name()),
+            ("hopscotch", "z-ai/glm-5.3".to_string()),
+        );
+    }
+
+    #[test]
+    fn hopscotch_missing_key_names_only_hopscotch_api_key() {
+        let result = create_client_with(
+            "hopscotch",
+            None,
+            &HashMap::new(),
+            |name| (name == "OPENAI_API_KEY").then(|| "test-openai-key-must-not-leak".to_string()),
+            || Ok(None),
+        );
+        let message = match result {
+            Ok(_) => panic!("Hopscotch must not accept an OpenAI key"),
+            Err(err) => err.to_string(),
+        };
+
+        assert!(
+            message.contains("HOPSCOTCH_API_KEY"),
             "unexpected error: {message}"
         );
         assert!(!message.contains("test-openai-key-must-not-leak"));
