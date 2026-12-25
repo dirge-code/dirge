@@ -352,6 +352,7 @@ where
         info.base_url.as_deref(),
         session_id,
     )?;
+    add_trustedrouter_title_header(&mut headers, info.kind);
 
     // dirge-ro8g: for the anthropic provider, a present OAuth login — a
     // stored `dirge auth anthropic` creds file OR an exported
@@ -777,6 +778,15 @@ fn add_opencode_session_header(
         );
     }
     Ok(())
+}
+
+/// Names the app to TrustedRouter. A title the user configured wins.
+fn add_trustedrouter_title_header(headers: &mut HeaderMap, kind: ProviderKind) {
+    if kind == ProviderKind::TrustedRouter {
+        headers
+            .entry("x-title")
+            .or_insert(http::HeaderValue::from_static("dirge"));
+    }
 }
 
 fn is_opencode_endpoint(kind: ProviderKind, base_url: Option<&str>) -> bool {
@@ -2767,6 +2777,20 @@ mod tests {
         .expect("configured TrustedRouter URL should resolve");
 
         assert_eq!(got.as_deref(), Some("https://gateway.example.com/v1"));
+    }
+
+    #[test]
+    fn only_trustedrouter_gets_the_default_app_title() {
+        let mut headers = HeaderMap::new();
+        add_trustedrouter_title_header(&mut headers, ProviderKind::OpenRouter);
+        assert!(headers.is_empty());
+
+        add_trustedrouter_title_header(&mut headers, ProviderKind::TrustedRouter);
+        assert_eq!(headers.get("x-title").unwrap(), "dirge");
+
+        headers.insert("x-title", http::HeaderValue::from_static("custom"));
+        add_trustedrouter_title_header(&mut headers, ProviderKind::TrustedRouter);
+        assert_eq!(headers.get("x-title").unwrap(), "custom");
     }
 
     #[test]

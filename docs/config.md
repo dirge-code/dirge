@@ -706,13 +706,13 @@ omitted when reasoning is off.
 
 ### TrustedRouter
 
-[TrustedRouter](https://trustedrouter.com/docs) is an OpenAI-compatible
+[TrustedRouter](https://trustedrouter.com/docs?utm_source=dirge) is an OpenAI-compatible
 gateway. One API key reaches models from many labs. Model ids are
 `vendor/model`, such as `deepseek/deepseek-v4-flash`,
 `anthropic/claude-sonnet-5.5`, `openai/gpt-5.4` or `google/gemini-3.8-flash`;
 `GET https://api.trustedrouter.com/v1/models` lists all of them without a key.
 It needs no `providers` entry. Create a key at
-<https://trustedrouter.com/console/api-keys>, export it and select the
+<https://trustedrouter.com/console/api-keys?utm_source=dirge>, export it and select the
 built-in:
 
 ```bash
@@ -736,7 +736,8 @@ model, add only the model override and keep the secret in
 }
 ```
 
-Requests go to `https://api.trustedrouter.com/v1`. Set
+Requests go to `https://api.trustedrouter.com/v1` with a fixed `X-Title: dirge`
+header, which `providers.trustedrouter.headers` can override. Set
 `providers.trustedrouter.base_url` to point somewhere else; Dirge does not read
 a separate `TRUSTEDROUTER_BASE_URL` variable.
 
