@@ -1228,6 +1228,7 @@ pub fn loop_tool_to_rig_definition(tool: &dyn LoopTool) -> ToolDefinition {
 ///   - "opper": same top-level shape and clamping as cerebras.
 ///   - "cheaperinference": same top-level shape and clamping as cerebras.
 ///   - "uberllm": same top-level shape and clamping as cerebras.
+///   - "trustedrouter": same top-level shape and clamping as cerebras.
 ///   - "standardcompute": same top-level shape and clamping as cerebras.
 ///   - "openai" / "custom" (openai-shaped): `{ "reasoning":
 ///     { "effort": "low" | "medium" | "high" | "xhigh" | "max" } }`
@@ -3129,6 +3130,30 @@ mod tests {
         let opts = opts_with_reasoning(ThinkingLevel::Off);
         assert_eq!(
             build_provider_additional_params(Some("uberllm"), None, &opts),
+            None,
+        );
+    }
+
+    #[test]
+    fn trustedrouter_reasoning_maps_to_top_level_effort() {
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Medium, "medium"),
+            (ThinkingLevel::Max, "high"),
+        ] {
+            let opts = opts_with_reasoning(level);
+            let params = build_provider_additional_params(Some("trustedrouter"), None, &opts)
+                .expect("TrustedRouter reasoning should produce request params");
+
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected TrustedRouter request params for {level:?}",
+            );
+        }
+        let opts = opts_with_reasoning(ThinkingLevel::Off);
+        assert_eq!(
+            build_provider_additional_params(Some("trustedrouter"), None, &opts),
             None,
         );
     }

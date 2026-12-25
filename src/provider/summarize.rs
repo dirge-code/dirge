@@ -118,6 +118,9 @@ pub(crate) async fn oneshot_with_model(
         super::AnyModel::UberLlm(m) => {
             run_oneshot(m, label, preamble, prompt, disable, chunk_timeout).await
         }
+        super::AnyModel::TrustedRouter(m) => {
+            run_oneshot(m, label, preamble, prompt, disable, chunk_timeout).await
+        }
         super::AnyModel::StandardCompute(m) => {
             run_oneshot(m, label, preamble, prompt, disable, chunk_timeout).await
         }
@@ -511,6 +514,7 @@ mod tests {
         assert_eq!(reasoning_disable_for_kind("opper", None), None);
         assert_eq!(reasoning_disable_for_kind("cheaperinference", None), None);
         assert_eq!(reasoning_disable_for_kind("uberllm", None), None);
+        assert_eq!(reasoning_disable_for_kind("trustedrouter", None), None);
         assert_eq!(reasoning_disable_for_kind("standardcompute", None), None);
     }
 

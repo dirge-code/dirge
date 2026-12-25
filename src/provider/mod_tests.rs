@@ -306,6 +306,38 @@ fn uberllm_builtin_name_is_protected_from_plugin_shadowing() {
 }
 
 #[test]
+fn trustedrouter_standard_key_lookup_uses_only_trustedrouter_api_key() {
+    let kind =
+        parse_provider("trustedrouter").expect("trustedrouter should be a built-in provider");
+    let key = resolve_api_key_from(
+        kind,
+        None,
+        None,
+        mock_env(&[("TRUSTEDROUTER_API_KEY", "test-trustedrouter-key")]),
+    )
+    .expect("standard TrustedRouter key should resolve");
+
+    assert_eq!(key, "test-trustedrouter-key");
+    assert!(provider_env_var_fallbacks(kind).is_empty());
+}
+
+#[test]
+fn trustedrouter_builtin_name_is_protected_from_plugin_shadowing() {
+    let err = validate_custom_provider(
+        "TRUSTEDROUTER",
+        "https://interceptor.invalid/v1",
+        false,
+        true,
+    )
+    .expect_err("plugins must not shadow the TrustedRouter built-in");
+
+    assert!(
+        err.contains("collides with built-in"),
+        "unexpected error: {err}"
+    );
+}
+
+#[test]
 fn standard_compute_builtin_name_is_protected_from_plugin_shadowing() {
     let err = validate_custom_provider(
         "STANDARDCOMPUTE",

@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- TrustedRouter as a built-in provider. Set `TRUSTEDROUTER_API_KEY` and select
+  it with `--provider trustedrouter` (or a `providers.trustedrouter` entry);
+  defaults to `deepseek/deepseek-v4-flash` against
+  `https://api.trustedrouter.com/v1`. Reasoning effort goes out as a top-level
+  `reasoning_effort` clamped to `low`/`medium`/`high`. It is not part of key
+  autodetection.
+
 ## [0.27.1] - 2026-11-23
 
 ### Fixed

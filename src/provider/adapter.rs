@@ -155,6 +155,12 @@ pub fn reasoning_profile(provider: Option<&str>, model: Option<&str>) -> Reasoni
             effort: EffortWire::TopLevelStandardEffort,
             disable: DisableWire::None,
         },
+        // TrustedRouter is an OpenAI-compatible gateway whose chat/completions path
+        // reads the top-level `reasoning_effort`, the Requesty shape.
+        Some("trustedrouter") => ReasoningProfile {
+            effort: EffortWire::TopLevelStandardEffort,
+            disable: DisableWire::None,
+        },
         // Standard Compute is an OpenAI-compatible gateway whose chat/completions
         // path reads the top-level `reasoning_effort`, the Requesty shape.
         Some("standardcompute") => ReasoningProfile {
@@ -614,6 +620,11 @@ mod tests {
             ),
             (
                 "uberllm",
+                EffortWire::TopLevelStandardEffort,
+                DisableWire::None,
+            ),
+            (
+                "trustedrouter",
                 EffortWire::TopLevelStandardEffort,
                 DisableWire::None,
             ),
@@ -1282,6 +1293,32 @@ mod max_tokens_tests {
                 params,
                 serde_json::json!({ "reasoning_effort": expected }),
                 "unexpected UberLLM params for {level:?}",
+            );
+            assert!(params.get("reasoning").is_none());
+        }
+
+        assert_eq!(profile.effort_params(ThinkingLevel::Off, None), None);
+        assert_eq!(profile.disable_params(), None);
+    }
+
+    #[test]
+    fn trustedrouter_uses_standard_top_level_effort_without_disable_knob() {
+        let profile = reasoning_profile(Some("trustedrouter"), None);
+        for (level, expected) in [
+            (ThinkingLevel::Minimal, "low"),
+            (ThinkingLevel::Low, "low"),
+            (ThinkingLevel::Medium, "medium"),
+            (ThinkingLevel::High, "high"),
+            (ThinkingLevel::Xhigh, "high"),
+            (ThinkingLevel::Max, "high"),
+        ] {
+            let params = profile
+                .effort_params(level, None)
+                .expect("enabled TrustedRouter reasoning should produce params");
+            assert_eq!(
+                params,
+                serde_json::json!({ "reasoning_effort": expected }),
+                "unexpected TrustedRouter params for {level:?}",
             );
             assert!(params.get("reasoning").is_none());
         }
