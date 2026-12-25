@@ -107,6 +107,7 @@ fn build_stream_fn() -> Option<crate::agent::agent_loop::StreamFn> {
         AnyModel::Opper(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::CheaperInference(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::UberLlm(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
+        AnyModel::TrustedRouter(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::StandardCompute(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::Custom(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
     };

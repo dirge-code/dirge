@@ -269,6 +269,7 @@ fn resolve_provider_base_url(
         ProviderKind::Opper => (None, Some("https://api.opper.ai/v3/compat")),
         ProviderKind::CheaperInference => (None, Some("https://api.cheaperinference.com/v1")),
         ProviderKind::UberLlm => (None, Some("https://api.uberllm.dev/v1")),
+        ProviderKind::TrustedRouter => (None, Some("https://api.trustedrouter.com/v1")),
         ProviderKind::StandardCompute => (None, Some("https://api.stdcmpt.com/v1")),
         ProviderKind::Kimi => (
             Some("KIMI_CODE_BASE_URL"),
@@ -335,7 +336,7 @@ where
     } = request_context;
     let info = resolve_provider_info(provider_name, providers).ok_or_else(|| {
         anyhow::anyhow!(
-            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, custom",
+            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, uberllm, trustedrouter, standardcompute, custom",
             provider_name
         )
     })?;
@@ -351,6 +352,7 @@ where
         info.base_url.as_deref(),
         session_id,
     )?;
+    add_trustedrouter_title_header(&mut headers, info.kind);
 
     // dirge-ro8g: for the anthropic provider, a present OAuth login — a
     // stored `dirge auth anthropic` creds file OR an exported
@@ -723,6 +725,17 @@ where
                 .http_headers(headers);
             Ok(AnyClient::UberLlm(b.build()?))
         }
+        ProviderKind::TrustedRouter => {
+            let b = openai::CompletionsClient::builder()
+                .http_client(compressing(
+                    reqwest_no_timeout(),
+                    ProviderKind::TrustedRouter,
+                ))
+                .api_key(&key)
+                .base_url(require_base_url(info.kind, base_url.as_deref())?)
+                .http_headers(headers);
+            Ok(AnyClient::TrustedRouter(b.build()?))
+        }
         ProviderKind::StandardCompute => {
             let b = openai::CompletionsClient::builder()
                 .http_client(compressing(
@@ -765,6 +778,15 @@ fn add_opencode_session_header(
         );
     }
     Ok(())
+}
+
+/// Names the app to TrustedRouter. A title the user configured wins.
+fn add_trustedrouter_title_header(headers: &mut HeaderMap, kind: ProviderKind) {
+    if kind == ProviderKind::TrustedRouter {
+        headers
+            .entry("x-title")
+            .or_insert(http::HeaderValue::from_static("dirge"));
+    }
 }
 
 fn is_opencode_endpoint(kind: ProviderKind, base_url: Option<&str>) -> bool {
@@ -1176,6 +1198,7 @@ fn wire_kind(kind: ProviderKind) -> crate::llmtrim::ir::ProviderKind {
         | ProviderKind::Opper
         | ProviderKind::CheaperInference
         | ProviderKind::UberLlm
+        | ProviderKind::TrustedRouter
         | ProviderKind::StandardCompute
         | ProviderKind::Custom => Wire::OpenAi,
     }
@@ -1450,6 +1473,10 @@ mod tests {
                 "https://api.cheaperinference.com/v1",
             ),
             (ProviderKind::UberLlm, "https://api.uberllm.dev/v1"),
+            (
+                ProviderKind::TrustedRouter,
+                "https://api.trustedrouter.com/v1",
+            ),
             (ProviderKind::StandardCompute, "https://api.stdcmpt.com/v1"),
             (
                 ProviderKind::Kimi,
@@ -2722,6 +2749,84 @@ mod tests {
 
         assert!(
             message.contains("UBERLLM_API_KEY"),
+            "unexpected error: {message}"
+        );
+        assert!(!message.contains("test-openai-key-must-not-leak"));
+    }
+
+    fn parsed_trustedrouter_kind() -> ProviderKind {
+        crate::provider::parse_provider("trustedrouter")
+            .expect("trustedrouter should resolve through the production parser")
+    }
+
+    #[test]
+    fn trustedrouter_default_base_url_is_api_v1() {
+        let got = resolve_provider_base_url(parsed_trustedrouter_kind(), None, no_env)
+            .expect("TrustedRouter default URL should resolve");
+
+        assert_eq!(got.as_deref(), Some("https://api.trustedrouter.com/v1"));
+    }
+
+    #[test]
+    fn trustedrouter_configured_https_base_url_overrides_default() {
+        let got = resolve_provider_base_url(
+            parsed_trustedrouter_kind(),
+            Some("https://gateway.example.com/v1".to_string()),
+            no_env,
+        )
+        .expect("configured TrustedRouter URL should resolve");
+
+        assert_eq!(got.as_deref(), Some("https://gateway.example.com/v1"));
+    }
+
+    #[test]
+    fn only_trustedrouter_gets_the_default_app_title() {
+        let mut headers = HeaderMap::new();
+        add_trustedrouter_title_header(&mut headers, ProviderKind::OpenRouter);
+        assert!(headers.is_empty());
+
+        add_trustedrouter_title_header(&mut headers, ProviderKind::TrustedRouter);
+        assert_eq!(headers.get("x-title").unwrap(), "dirge");
+
+        headers.insert("x-title", http::HeaderValue::from_static("custom"));
+        add_trustedrouter_title_header(&mut headers, ProviderKind::TrustedRouter);
+        assert_eq!(headers.get("x-title").unwrap(), "custom");
+    }
+
+    #[test]
+    fn trustedrouter_client_builds_from_only_trustedrouter_api_key() {
+        let client = create_client_with(
+            "trustedrouter",
+            None,
+            &HashMap::new(),
+            |name| (name == "TRUSTEDROUTER_API_KEY").then(|| "test-trustedrouter-key".to_string()),
+            || Ok(None),
+        )
+        .expect("TrustedRouter client should build from its standard environment key");
+        let model = client.completion_model("deepseek/deepseek-v4-flash");
+
+        assert_eq!(
+            (model.provider_name(), model.name()),
+            ("trustedrouter", "deepseek/deepseek-v4-flash".to_string()),
+        );
+    }
+
+    #[test]
+    fn trustedrouter_missing_key_names_only_trustedrouter_api_key() {
+        let result = create_client_with(
+            "trustedrouter",
+            None,
+            &HashMap::new(),
+            |name| (name == "OPENAI_API_KEY").then(|| "test-openai-key-must-not-leak".to_string()),
+            || Ok(None),
+        );
+        let message = match result {
+            Ok(_) => panic!("TrustedRouter must not accept an OpenAI key"),
+            Err(err) => err.to_string(),
+        };
+
+        assert!(
+            message.contains("TRUSTEDROUTER_API_KEY"),
             "unexpected error: {message}"
         );
         assert!(!message.contains("test-openai-key-must-not-leak"));
