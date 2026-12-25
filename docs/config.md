@@ -644,7 +644,7 @@ omitted when reasoning is off.
 OpenAI-compatible gateway. One API key reaches text models from several labs
 (live list at `GET https://api.martllm.com/v1/models`). Model ids are
 `vendor/model`, such as `deepseek/deepseek-v4-flash` or
-`anthropic/claude-sonnet-4.6`. It needs no `providers` entry. Create a key at
+`google/gemini-3.7-flash`. It needs no `providers` entry. Create a key at
 <https://martllm.com/signup?ref=agent:dirge&next=/dashboard/keys>, export it
 and select the built-in:
 
@@ -662,7 +662,7 @@ the model override and keep the secret in `MARTLLM_API_KEY`:
   "provider": "martllm",
   "providers": {
     "martllm": {
-      "model": "anthropic/claude-sonnet-4.6"
+      "model": "deepseek/deepseek-v4-pro"
     }
   }
 }

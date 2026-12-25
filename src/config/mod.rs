@@ -3883,13 +3883,13 @@ mod provider_role_tests {
         assert!(entry.provider_type.is_none());
 
         let cfg = cfg_with_providers(
-            r#"{"provider":"uberllm","providers":{"uberllm":{"model":"anthropic/claude-sonnet-4.6"}}}"#,
+            r#"{"provider":"uberllm","providers":{"uberllm":{"model":"deepseek/deepseek-v4-pro"}}}"#,
         );
         let (name, entry) = cfg
             .resolve_role(ConfigRole::Default)
             .expect("old UberLLM entry should still resolve");
         assert_eq!(name, "uberllm");
-        assert_eq!(entry.model.as_deref(), Some("anthropic/claude-sonnet-4.6"));
+        assert_eq!(entry.model.as_deref(), Some("deepseek/deepseek-v4-pro"));
         assert_eq!(
             crate::provider::parse_provider(&Config::provider_type_of(&name, &entry)),
             crate::provider::parse_provider("martllm"),
