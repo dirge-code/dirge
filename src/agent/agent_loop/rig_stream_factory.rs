@@ -1227,7 +1227,8 @@ pub fn loop_tool_to_rig_definition(tool: &dyn LoopTool) -> ToolDefinition {
 ///     ignores the nested `reasoning` object.
 ///   - "opper": same top-level shape and clamping as cerebras.
 ///   - "cheaperinference": same top-level shape and clamping as cerebras.
-///   - "uberllm": same top-level shape and clamping as cerebras.
+///   - "martllm" (old name "uberllm"): same top-level shape and clamping as
+///     cerebras.
 ///   - "standardcompute": same top-level shape and clamping as cerebras.
 ///   - "openai" / "custom" (openai-shaped): `{ "reasoning":
 ///     { "effort": "low" | "medium" | "high" | "xhigh" | "max" } }`
@@ -3110,27 +3111,30 @@ mod tests {
     }
 
     #[test]
-    fn uberllm_reasoning_maps_to_top_level_effort() {
-        for (level, expected) in [
-            (ThinkingLevel::Minimal, "low"),
-            (ThinkingLevel::Medium, "medium"),
-            (ThinkingLevel::Max, "high"),
-        ] {
-            let opts = opts_with_reasoning(level);
-            let params = build_provider_additional_params(Some("uberllm"), None, &opts)
-                .expect("UberLLM reasoning should produce request params");
+    fn martllm_reasoning_maps_to_top_level_effort() {
+        // "uberllm" is MartLLM's old name and must keep the same wire shape.
+        for provider in ["martllm", "uberllm"] {
+            for (level, expected) in [
+                (ThinkingLevel::Minimal, "low"),
+                (ThinkingLevel::Medium, "medium"),
+                (ThinkingLevel::Max, "high"),
+            ] {
+                let opts = opts_with_reasoning(level);
+                let params = build_provider_additional_params(Some(provider), None, &opts)
+                    .expect("MartLLM reasoning should produce request params");
 
+                assert_eq!(
+                    params,
+                    serde_json::json!({ "reasoning_effort": expected }),
+                    "unexpected {provider} request params for {level:?}",
+                );
+            }
+            let opts = opts_with_reasoning(ThinkingLevel::Off);
             assert_eq!(
-                params,
-                serde_json::json!({ "reasoning_effort": expected }),
-                "unexpected UberLLM request params for {level:?}",
+                build_provider_additional_params(Some(provider), None, &opts),
+                None,
             );
         }
-        let opts = opts_with_reasoning(ThinkingLevel::Off);
-        assert_eq!(
-            build_provider_additional_params(Some("uberllm"), None, &opts),
-            None,
-        );
     }
 
     #[test]

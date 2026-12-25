@@ -106,7 +106,7 @@ fn build_stream_fn() -> Option<crate::agent::agent_loop::StreamFn> {
         AnyModel::Requesty(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::Opper(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::CheaperInference(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
-        AnyModel::UberLlm(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
+        AnyModel::MartLlm(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::StandardCompute(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
         AnyModel::Custom(m) => rig_stream_fn_from_model(m, vec![], chunk_timeout),
     };
@@ -1725,29 +1725,29 @@ async fn h7_cheaper_inference_tool_dispatch_completes_round_trip() {
 }
 
 // =====================================================================
-// UberLLM scenarios
+// MartLLM scenarios
 // =====================================================================
 
-fn uberllm_model(model_name: &str) -> Option<crate::provider::AnyModel> {
+fn martllm_model(model_name: &str) -> Option<crate::provider::AnyModel> {
     use rig::client::CompletionClient;
 
-    let key = match std::env::var("UBERLLM_API_KEY") {
+    let key = match std::env::var("MARTLLM_API_KEY") {
         Ok(key) if !key.trim().is_empty() => key,
         _ => {
-            eprintln!("[skipped] UBERLLM_API_KEY is unset");
+            eprintln!("[skipped] MARTLLM_API_KEY is unset");
             return None;
         }
     };
     let client = crate::provider::create_client(
-        "uberllm",
+        "martllm",
         Some(key.as_str()),
         &std::collections::HashMap::new(),
     )
-    .expect("UberLLM client should build from UBERLLM_API_KEY");
+    .expect("MartLLM client should build from MARTLLM_API_KEY");
     Some(client.completion_model(model_name))
 }
 
-fn uberllm_spawn_config(
+fn martllm_spawn_config(
     stream_fn: crate::agent::agent_loop::StreamFn,
     system_prompt: &str,
     initial_prompt: &str,
@@ -1755,25 +1755,25 @@ fn uberllm_spawn_config(
     model_name: &str,
 ) -> LoopSpawnConfig {
     LoopSpawnConfig {
-        provider_name: Some("uberllm".to_string()),
+        provider_name: Some("martllm".to_string()),
         ..cerebras_spawn_config(stream_fn, system_prompt, initial_prompt, tools, model_name)
     }
 }
 
 #[tokio::test]
-async fn h7_uberllm_streaming_returns_non_empty_assistant_text() {
-    let model_name = crate::provider::default_model_for("uberllm");
-    let Some(model) = uberllm_model(model_name) else {
+async fn h7_martllm_streaming_returns_non_empty_assistant_text() {
+    let model_name = crate::provider::default_model_for("martllm");
+    let Some(model) = martllm_model(model_name) else {
         return;
     };
-    assert_eq!(model.provider_name(), "uberllm");
+    assert_eq!(model.provider_name(), "martllm");
     let inner = model.build_stream_fn(
         Vec::new(),
         std::time::Duration::from_secs(60),
-        Some("uberllm".to_string()),
+        Some("martllm".to_string()),
     );
     let stream_fn = retrying_stream_fn(inner, RecoveryPolicy::default());
-    let runner = spawn_loop_runner(uberllm_spawn_config(
+    let runner = spawn_loop_runner(martllm_spawn_config(
         stream_fn,
         "You are a concise assistant.",
         "Reply with a short greeting.",
@@ -1791,32 +1791,32 @@ async fn h7_uberllm_streaming_returns_non_empty_assistant_text() {
         !events
             .iter()
             .any(|event| matches!(event, AgentEvent::Error(_))),
-        "UberLLM streaming produced an error: {events:?}",
+        "MartLLM streaming produced an error: {events:?}",
     );
     assert!(
         !response.unwrap_or_default().trim().is_empty(),
-        "UberLLM should return non-empty assistant text",
+        "MartLLM should return non-empty assistant text",
     );
 }
 
 #[tokio::test]
-async fn h7_uberllm_tool_dispatch_completes_round_trip() {
+async fn h7_martllm_tool_dispatch_completes_round_trip() {
     use crate::agent::agent_loop::loop_tool_to_rig_definition;
 
-    let model_name = crate::provider::default_model_for("uberllm");
-    let Some(model) = uberllm_model(model_name) else {
+    let model_name = crate::provider::default_model_for("martllm");
+    let Some(model) = martllm_model(model_name) else {
         return;
     };
-    assert_eq!(model.provider_name(), "uberllm");
+    assert_eq!(model.provider_name(), "martllm");
     let tool: Arc<dyn crate::agent::agent_loop::LoopTool> = Arc::new(CerebrasEchoTool);
     let tool_definition = loop_tool_to_rig_definition(tool.as_ref());
     let inner = model.build_stream_fn(
         vec![tool_definition],
         std::time::Duration::from_secs(60),
-        Some("uberllm".to_string()),
+        Some("martllm".to_string()),
     );
     let stream_fn = retrying_stream_fn(inner, RecoveryPolicy::default());
-    let runner = spawn_loop_runner(uberllm_spawn_config(
+    let runner = spawn_loop_runner(martllm_spawn_config(
         stream_fn,
         "You have an echo_tool. When asked to echo text, you must call the tool, then confirm its result.",
         "Use echo_tool to echo the word pineapple.",
@@ -1838,7 +1838,7 @@ async fn h7_uberllm_tool_dispatch_completes_round_trip() {
         .iter()
         .filter(|event| matches!(event, AgentEvent::ToolResult { .. }))
         .count();
-    assert!(tool_calls >= 1, "expected a UberLLM tool call");
+    assert!(tool_calls >= 1, "expected a MartLLM tool call");
     assert_eq!(tool_calls, tool_results, "every tool call must complete");
     assert!(
         !response.unwrap_or_default().trim().is_empty(),

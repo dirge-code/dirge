@@ -6,6 +6,13 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The UberLLM provider is now MartLLM, the service's new name. Select it with
+  `--provider martllm` and set `MARTLLM_API_KEY`; requests default to
+  `https://api.martllm.com/v1`. The old `uberllm` name and `UBERLLM_API_KEY`
+  keep working as aliases, and the old `api.uberllm.dev` host still answers,
+  so existing configs need no change.
+
 ## [0.27.1] - 2026-11-23
 
 ### Fixed

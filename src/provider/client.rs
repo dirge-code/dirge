@@ -268,7 +268,7 @@ fn resolve_provider_base_url(
         ProviderKind::Requesty => (None, Some("https://router.requesty.ai/v1")),
         ProviderKind::Opper => (None, Some("https://api.opper.ai/v3/compat")),
         ProviderKind::CheaperInference => (None, Some("https://api.cheaperinference.com/v1")),
-        ProviderKind::UberLlm => (None, Some("https://api.uberllm.dev/v1")),
+        ProviderKind::MartLlm => (None, Some("https://api.martllm.com/v1")),
         ProviderKind::StandardCompute => (None, Some("https://api.stdcmpt.com/v1")),
         ProviderKind::Kimi => (
             Some("KIMI_CODE_BASE_URL"),
@@ -335,7 +335,7 @@ where
     } = request_context;
     let info = resolve_provider_info(provider_name, providers).ok_or_else(|| {
         anyhow::anyhow!(
-            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, uberllm, standardcompute, custom",
+            "Unknown provider: {}. Supported providers: openrouter, openai, anthropic, gemini, deepseek, glm, cerebras, opencode, kimi, ollama, requesty, opper, cheaperinference, martllm, standardcompute, custom",
             provider_name
         )
     })?;
@@ -715,13 +715,13 @@ where
                 .http_headers(headers);
             Ok(AnyClient::CheaperInference(b.build()?))
         }
-        ProviderKind::UberLlm => {
+        ProviderKind::MartLlm => {
             let b = openai::CompletionsClient::builder()
-                .http_client(compressing(reqwest_no_timeout(), ProviderKind::UberLlm))
+                .http_client(compressing(reqwest_no_timeout(), ProviderKind::MartLlm))
                 .api_key(&key)
                 .base_url(require_base_url(info.kind, base_url.as_deref())?)
                 .http_headers(headers);
-            Ok(AnyClient::UberLlm(b.build()?))
+            Ok(AnyClient::MartLlm(b.build()?))
         }
         ProviderKind::StandardCompute => {
             let b = openai::CompletionsClient::builder()
@@ -1175,7 +1175,7 @@ fn wire_kind(kind: ProviderKind) -> crate::llmtrim::ir::ProviderKind {
         | ProviderKind::Requesty
         | ProviderKind::Opper
         | ProviderKind::CheaperInference
-        | ProviderKind::UberLlm
+        | ProviderKind::MartLlm
         | ProviderKind::StandardCompute
         | ProviderKind::Custom => Wire::OpenAi,
     }
@@ -1449,7 +1449,7 @@ mod tests {
                 ProviderKind::CheaperInference,
                 "https://api.cheaperinference.com/v1",
             ),
-            (ProviderKind::UberLlm, "https://api.uberllm.dev/v1"),
+            (ProviderKind::MartLlm, "https://api.martllm.com/v1"),
             (ProviderKind::StandardCompute, "https://api.stdcmpt.com/v1"),
             (
                 ProviderKind::Kimi,
@@ -2663,33 +2663,53 @@ mod tests {
         assert!(!message.contains("test-openai-key-must-not-leak"));
     }
 
-    fn parsed_uberllm_kind() -> ProviderKind {
-        crate::provider::parse_provider("uberllm")
-            .expect("uberllm should resolve through the production parser")
+    fn parsed_martllm_kind() -> ProviderKind {
+        crate::provider::parse_provider("martllm")
+            .expect("martllm should resolve through the production parser")
     }
 
     #[test]
-    fn uberllm_default_base_url_is_api_v1() {
-        let got = resolve_provider_base_url(parsed_uberllm_kind(), None, no_env)
-            .expect("UberLLM default URL should resolve");
+    fn martllm_default_base_url_is_api_v1() {
+        let got = resolve_provider_base_url(parsed_martllm_kind(), None, no_env)
+            .expect("MartLLM default URL should resolve");
 
-        assert_eq!(got.as_deref(), Some("https://api.uberllm.dev/v1"));
+        assert_eq!(got.as_deref(), Some("https://api.martllm.com/v1"));
     }
 
     #[test]
-    fn uberllm_configured_https_base_url_overrides_default() {
+    fn martllm_configured_https_base_url_overrides_default() {
         let got = resolve_provider_base_url(
-            parsed_uberllm_kind(),
+            parsed_martllm_kind(),
             Some("https://gateway.example.com/v1".to_string()),
             no_env,
         )
-        .expect("configured UberLLM URL should resolve");
+        .expect("configured MartLLM URL should resolve");
 
         assert_eq!(got.as_deref(), Some("https://gateway.example.com/v1"));
     }
 
     #[test]
-    fn uberllm_client_builds_from_only_uberllm_api_key() {
+    fn martllm_client_builds_from_only_martllm_api_key() {
+        let client = create_client_with(
+            "martllm",
+            None,
+            &HashMap::new(),
+            |name| (name == "MARTLLM_API_KEY").then(|| "test-martllm-key".to_string()),
+            || Ok(None),
+        )
+        .expect("MartLLM client should build from its standard environment key");
+        let model = client.completion_model("deepseek/deepseek-v4-flash");
+
+        assert_eq!(
+            (model.provider_name(), model.name()),
+            ("martllm", "deepseek/deepseek-v4-flash".to_string()),
+        );
+    }
+
+    #[test]
+    fn old_uberllm_config_builds_the_martllm_client() {
+        // A config or script written before the rename (`--provider uberllm`,
+        // only UBERLLM_API_KEY exported) builds the same client as before.
         let client = create_client_with(
             "uberllm",
             None,
@@ -2697,31 +2717,31 @@ mod tests {
             |name| (name == "UBERLLM_API_KEY").then(|| "test-uberllm-key".to_string()),
             || Ok(None),
         )
-        .expect("UberLLM client should build from its standard environment key");
+        .expect("the old UberLLM name and key should still build a client");
         let model = client.completion_model("deepseek/deepseek-v4-flash");
 
         assert_eq!(
             (model.provider_name(), model.name()),
-            ("uberllm", "deepseek/deepseek-v4-flash".to_string()),
+            ("martllm", "deepseek/deepseek-v4-flash".to_string()),
         );
     }
 
     #[test]
-    fn uberllm_missing_key_names_only_uberllm_api_key() {
+    fn martllm_missing_key_names_martllm_api_key() {
         let result = create_client_with(
-            "uberllm",
+            "martllm",
             None,
             &HashMap::new(),
             |name| (name == "OPENAI_API_KEY").then(|| "test-openai-key-must-not-leak".to_string()),
             || Ok(None),
         );
         let message = match result {
-            Ok(_) => panic!("UberLLM must not accept an OpenAI key"),
+            Ok(_) => panic!("MartLLM must not accept an OpenAI key"),
             Err(err) => err.to_string(),
         };
 
         assert!(
-            message.contains("UBERLLM_API_KEY"),
+            message.contains("MARTLLM_API_KEY"),
             "unexpected error: {message}"
         );
         assert!(!message.contains("test-openai-key-must-not-leak"));

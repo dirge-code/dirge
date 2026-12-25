@@ -115,7 +115,7 @@ pub(crate) async fn oneshot_with_model(
         super::AnyModel::CheaperInference(m) => {
             run_oneshot(m, label, preamble, prompt, disable, chunk_timeout).await
         }
-        super::AnyModel::UberLlm(m) => {
+        super::AnyModel::MartLlm(m) => {
             run_oneshot(m, label, preamble, prompt, disable, chunk_timeout).await
         }
         super::AnyModel::StandardCompute(m) => {
@@ -510,6 +510,7 @@ mod tests {
         assert_eq!(reasoning_disable_for_kind("requesty", None), None);
         assert_eq!(reasoning_disable_for_kind("opper", None), None);
         assert_eq!(reasoning_disable_for_kind("cheaperinference", None), None);
+        assert_eq!(reasoning_disable_for_kind("martllm", None), None);
         assert_eq!(reasoning_disable_for_kind("uberllm", None), None);
         assert_eq!(reasoning_disable_for_kind("standardcompute", None), None);
     }
